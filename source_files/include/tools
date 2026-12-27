@@ -114,12 +114,8 @@ inline void clearInput(){
 }
 
 //Others
-inline bool validId(int& stdId){
-	if (stdId < 0) {	//check that id is set to -1 or not
-		return false;	//return false if id is set to -1
-	}
-	
-	return true;
+inline bool validClass(int& stdClass){
+    return stdClass >= 1 && stdClass <= 12;
 }
 inline bool validName(string& name){
 	if (name.empty()) {	//return false if name is empty
@@ -135,18 +131,10 @@ inline bool validName(string& name){
 	return false;	//name contains integer or special characters
 }
 inline bool validRoll(int& stdRoll){
-	if (stdRoll < 0) {	//check that roll is set to -1 or not
-		return false;	//return false if roll is set to -1
-	}
-	
-	return true;
+    return stdRoll > 0;
 }
-inline bool validClass(int& stdClass){
-	if (stdClass < 0 && stdClass <= 12) {	//check that roll is set to -1 or not
-		return false;	//return false if roll is set to -1
-	}
-	
-	return true;
+inline bool validId(int& stdId){
+    return stdId > 0;
 }
 inline bool validSection(string& sSection){
 	if (sSection.empty()) {
