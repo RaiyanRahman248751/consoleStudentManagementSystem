@@ -1,0 +1,201 @@
+#pragma once
+
+// ===== OS Detection =====
+// Must come first, because it decides which headers are included below
+#if defined(_WIN32) || defined(_WIN64)
+    #define OS_WINDOWS 1
+#elif defined(__APPLE__) || defined(__MACH__)
+    #define OS_MAC 1
+#elif defined(__linux__) || defined(__unix__)
+    #define OS_LINUX 1
+#endif
+
+#include <iostream>
+#include <SQLiteCpp/SQLiteCpp.h>
+#include <string>
+#include <vector>
+#include <limits>
+#include <chrono>
+#include <thread>
+#include <cctype>           // isalpha
+
+// ===== Platform Headers =====
+#if defined(OS_WINDOWS)
+    #ifndef NOMINMAX
+        #define NOMINMAX    // stop windows.h from breaking std::min / std::max
+    #endif
+    #include <windows.h>
+    #include <conio.h>      // _getch, _kbhit
+    // Missing from some older Windows / MinGW headers
+    #ifndef ENABLE_VIRTUAL_TERMINAL_PROCESSING
+        #define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
+    #endif
+#else
+    #include <termios.h>    // tcgetattr, tcsetattr, tcflush
+    #include <unistd.h>     // read, STDIN_FILENO
+#endif
+
+using namespace std;
+using namespace SQLite;
+using namespace chrono;
+using namespace this_thread;
+
+// ===== Colors =====
+#define RESET   "\033[0m"		//RESET Color
+#define HEADER  "\033[1;34m"	// Table header - Bold Underline Blue
+#define TITLE   "\033[1;96m"  	// Main title - Bold Bright Cyan
+#define SUB     "\033[1;35m"  	// Sub title - Bold Magenta
+#define NUM     "\033[93m"    	// Menu number - Bright Yellow
+#define NAME    "\033[97m"    	// Menu name - Bright White
+#define PROMPT  "\033[36m"    	// Enter choice - Cyan
+#define SUCCESS "\033[1;92m"  	// Success - Bold Bright Green
+#define ERR   "\033[1;91m"  	// Error - Bold Bright Red
+#define WARNING "\033[1;93m"  	// Warning - Bold Bright Yellow
+#define INFO    "\033[90m"    	// Info / Searching - Gray
+#define LABEL "\033[94m"    	// Laabel (name, id, class etc) - cyan
+#define VALUE "\033[97m"    	// Value (SpokeIsHere, PARROTX2, Wemmbu, FlameFrags etc) - bright white
+#define SEP   "\033[90m"    	// Seperator (  |  ) - gray
+
+// ===== Console Helpers =====
+inline void enableColors() {
+#if defined(OS_WINDOWS)
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0;
+    if (out != INVALID_HANDLE_VALUE && GetConsoleMode(out, &mode)) {
+        // Add the color flags and keep the existing ones (such as line wrapping)
+        SetConsoleMode(out, mode | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    }
+#endif
+    // macOS and Linux terminals already understand ANSI colors
+}
+inline void clearScreen() {
+    cout << "\033[2J\033[H" << flush;
+    cout << "\033[3J\033[H" << flush;
+    cout << "\033[H\033[H" << flush;
+}
+// Waits for one key press, without needing Enter.
+// Not named pause() because macOS/Linux already have a system function with that name.
+inline void pauseScreen() {
+    cout << INFO << "\nPress any key to continue..." << RESET << flush;
+
+#if defined(OS_WINDOWS)
+    _getch();
+    while (_kbhit()) _getch();              // arrow and F keys send two codes
+#else
+    termios oldSettings;
+    if (tcgetattr(STDIN_FILENO, &oldSettings) != 0) {
+        cin.get();                          // input is not a terminal (piped or redirected)
+        return;
+    }
+
+    termios newSettings = oldSettings;
+    newSettings.c_lflag &= ~(ICANON | ECHO); // no Enter needed, don't show the key
+    newSettings.c_cc[VMIN] = 1;
+    newSettings.c_cc[VTIME] = 0;
+    tcsetattr(STDIN_FILENO, TCSANOW, &newSettings);
+
+    char key;
+    if (read(STDIN_FILENO, &key, 1) == 1) {
+        tcflush(STDIN_FILENO, TCIFLUSH);    // drop the rest of an arrow-key sequence
+    }
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &oldSettings);
+#endif
+}
+// Keeps your existing pause(); calls working without any edits
+#define pause() pauseScreen()
+
+inline void ignoreNL(){
+	cin.ignore(10000, '\n');
+}
+inline void clearInput(){
+	cin.clear();
+	cin.ignore(10000, '\n');
+}
+
+//Others
+inline bool validId(int& stdId){
+	if (stdId == -1) {	//check that id is set to -1 or not
+		return false;	//return false if id is set to -1
+	}
+	
+	return true;
+}
+inline bool validName(string& name){
+	if (name.empty()) {	//return false if name is empty
+		return false;
+	}
+	
+	for(char c : name){
+		if (isalpha(c) && name.size() <= 30) {	//return true if name contains any character
+			return true;
+		}
+	}
+	
+	return false;	//name contains integer or special characters
+}
+inline bool validRoll(int& stdRoll){
+	if (stdRoll == -1) {	//check that roll is set to -1 or not
+		return false;	//return false if roll is set to -1
+	}
+	
+	return true;
+}
+inline bool validClass(int& stdClass){
+	if (stdClass == -1) {	//check that roll is set to -1 or not
+		return false;	//return false if roll is set to -1
+	}
+	
+	return true;
+}
+inline bool validSection(string& sSection){
+	if (sSection.empty()) {
+		return false;
+	}
+	
+	for(char c : sSection){
+		if (isalpha(c) && sSection.size() <= 20) {
+			return true;
+		}
+	}
+	
+	return false;
+}
+inline bool validMedium(string& sMedium){
+	if (sMedium.empty()) {
+		return false;
+	}
+	
+	for(char c : sMedium){
+		if (isalpha(c) && sMedium.size() <= 20) {
+			return true;
+		}
+	}
+	
+	return false;
+}
+inline void printAllStudents(Statement& s){
+	cout << LABEL << "Id : "      << VALUE << s.getColumn(0).getInt()    << SEP << "  |  "
+	     << LABEL << "Name : "    << VALUE << s.getColumn(1).getString() << SEP << "  |  "
+	     << LABEL << "Roll : "    << VALUE << s.getColumn(2).getInt()    << SEP << "  |  "
+	     << LABEL << "Class : "   << VALUE << s.getColumn(3).getInt()    << SEP << "  |  "
+	     << LABEL << "Section : " << VALUE << s.getColumn(4).getString() << SEP << "  |  "
+	     << LABEL << "Medium : "  << VALUE << s.getColumn(5).getString()
+	     << RESET << endl;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
