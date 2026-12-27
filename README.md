@@ -31,5 +31,5 @@ The project uses an SQLite database file to store all student data permanently. 
 
 ## Author
 
-**Md Siddiqur Rahman**
+**Raiyan**
 Rozen IT Institute, Pakundia, Kishoreganj
